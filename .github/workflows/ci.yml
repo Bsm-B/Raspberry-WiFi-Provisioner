@@ -1,0 +1,116 @@
+name: CI & ARM64 Cross-Build
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  lint-and-test:
+    name: Format, Clippy & Automated Tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo registry & build
+        uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run Clippy (deny warnings)
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Run unit & integration tests
+        run: cargo test --all-targets
+
+      - name: Check shell scripts syntax
+        run: bash -n scripts/install.sh scripts/uninstall.sh scripts/candybar-wifi-diag.sh scripts/test-netns.sh
+
+  build-targets:
+    name: Build (${{ matrix.name }})
+    needs: lint-and-test
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-arm64-gnu
+            target: aarch64-unknown-linux-gnu
+            zig_target: aarch64-unknown-linux-gnu.2.31
+            use_zig: true
+          - name: linux-arm64-musl
+            target: aarch64-unknown-linux-musl
+            zig_target: aarch64-unknown-linux-musl
+            use_zig: true
+          - name: linux-armv7-armhf-gnu
+            target: armv7-unknown-linux-gnueabihf
+            zig_target: armv7-unknown-linux-gnueabihf.2.31
+            use_zig: true
+          - name: linux-x86_64-gnu
+            target: x86_64-unknown-linux-gnu
+            zig_target: x86_64-unknown-linux-gnu.2.31
+            use_zig: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain & target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache Cargo registry & build
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.name }}
+
+      - name: Setup Zig
+        if: matrix.use_zig
+        uses: mlugg/setup-zig@v2
+        with:
+          version: 0.13.0
+
+      - name: Install cargo-zigbuild
+        if: matrix.use_zig
+        uses: taiki-e/install-action@cargo-zigbuild
+
+      - name: Build release binary (${{ matrix.zig_target }})
+        run: |
+          if [ "${{ matrix.use_zig }}" = "true" ]; then
+            cargo zigbuild --release --target "${{ matrix.zig_target }}"
+          else
+            cargo build --release --target "${{ matrix.target }}"
+          fi
+
+      - name: Package deployable tarball
+        run: |
+          BIN="target/${{ matrix.target }}/release/candybar-wifi"
+          file "${BIN}"
+          ls -lh "${BIN}"
+          STAGE="dist/candybar-wifi-${{ matrix.name }}"
+          mkdir -p "${STAGE}/target/release"
+          cp "${BIN}" "${STAGE}/target/release/candybar-wifi"
+          cp -r config deploy scripts docs README.md "${STAGE}/"
+          ln -sf scripts/install.sh "${STAGE}/install.sh"
+          ln -sf scripts/uninstall.sh "${STAGE}/uninstall.sh"
+          tar -C dist -czf "dist/candybar-wifi-${{ matrix.name }}.tar.gz" "candybar-wifi-${{ matrix.name }}"
+          sha256sum "dist/candybar-wifi-${{ matrix.name }}.tar.gz" > "dist/candybar-wifi-${{ matrix.name }}.tar.gz.sha256"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: candybar-wifi-${{ matrix.name }}
+          path: |
+            dist/candybar-wifi-${{ matrix.name }}.tar.gz
+            dist/candybar-wifi-${{ matrix.name }}.tar.gz.sha256
+            target/${{ matrix.target }}/release/candybar-wifi
+          retention-days: 14

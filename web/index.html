@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="CandyBar Wi-Fi Provisioning Portal">
+  <meta name="color-scheme" content="light dark">
+  <title>CandyBar Wi-Fi Setup</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.ico">
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <div class="brand-stripe" aria-hidden="true"></div>
+  <div id="announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+  <main class="shell">
+    <header class="card-header">
+      <div class="brand-row">
+        <div class="brand-identity">
+          <svg class="brand-logo" width="38" height="38" viewBox="0 0 38 38" fill="none" aria-hidden="true">
+            <rect width="38" height="38" rx="10" fill="var(--brand-primary)"/>
+            <rect x="8" y="10" width="9" height="8" rx="2" fill="#FFFFFF"/>
+            <rect x="20" y="10" width="9" height="8" rx="2" fill="#FFFFFF" fill-opacity="0.82"/>
+            <rect x="8" y="21" width="9" height="8" rx="2" fill="#FFFFFF" fill-opacity="0.82"/>
+            <rect x="20" y="21" width="9" height="8" rx="2" fill="#FFFFFF"/>
+            <path d="M27.5 6.5C30.2 7.4 31.6 9.1 32.1 11.4" stroke="#FCD39D" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <div class="brand-text">
+            <h1 id="device-title">CandyBar</h1>
+            <div class="brand-meta">
+              <span class="meta-label">Wi-Fi Setup</span>
+              <span class="meta-sep" aria-hidden="true">·</span>
+              <code id="hostname-pill" class="host-pill">candybar.local</code>
+            </div>
+          </div>
+        </div>
+        <div id="state-pill" class="state-pill state-ap" role="status">
+          <span class="state-dot" aria-hidden="true"></span>
+          <span id="state-label">Setup Mode</span>
+        </div>
+      </div>
+    </header>
+
+    <section id="error-banner" class="alert-banner hidden" role="alert">
+      <div class="alert-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+          <circle cx="10" cy="10" r="8.25" stroke="currentColor" stroke-width="1.75"/>
+          <path d="M10 6V10.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+          <circle cx="10" cy="13.75" r="1" fill="currentColor"/>
+        </svg>
+      </div>
+      <div class="alert-content">
+        <div id="error-banner-title" class="alert-title">Connection issue</div>
+        <p id="error-banner-msg" class="alert-msg"></p>
+        <div class="alert-actions">
+          <button type="button" id="btn-banner-retry" class="btn btn-sm btn-danger-soft">Retry</button>
+        </div>
+      </div>
+      <button type="button" id="btn-banner-dismiss" class="icon-btn" aria-label="Dismiss error">
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+          <path d="M4.5 4.5L13.5 13.5M13.5 4.5L4.5 13.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </section>
+
+    <section id="conflict-banner" class="info-banner hidden" role="status">
+      <p id="conflict-banner-msg" class="info-banner-text"></p>
+    </section>
+
+    <!-- VIEW 1: Network Discovery List -->
+    <section id="view-list" class="panel">
+      <div class="panel-intro">
+        <p class="welcome-copy">Select your Wi-Fi network to bring <strong id="welcome-device">CandyBar</strong> online.</p>
+      </div>
+
+      <div class="toolbar">
+        <div class="toolbar-title">
+          <h2>Available Networks</h2>
+          <span id="net-count" class="count-badge hidden">0</span>
+        </div>
+        <button type="button" id="btn-refresh" class="btn btn-secondary btn-sm">
+          <svg id="refresh-icon" class="btn-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M13.5 8A5.5 5.5 0 1 1 11.9 4.1M13.5 2.5V5.5H10.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span id="refresh-label">Refresh</span>
+        </button>
+      </div>
+
+      <div id="scan-progress" class="progress-bar hidden" aria-hidden="true">
+        <div class="progress-indeterminate"></div>
+      </div>
+
+      <div id="scan-notice" class="inline-notice hidden" role="status"></div>
+
+      <div id="net-skeleton" class="net-list" aria-label="Loading networks">
+        <div class="skel-row"><div class="skel-line skel-w-60"></div><div class="skel-line skel-w-30"></div></div>
+        <div class="skel-row"><div class="skel-line skel-w-50"></div><div class="skel-line skel-w-25"></div></div>
+        <div class="skel-row"><div class="skel-line skel-w-70"></div><div class="skel-line skel-w-30"></div></div>
+        <div class="skel-row"><div class="skel-line skel-w-45"></div><div class="skel-line skel-w-20"></div></div>
+      </div>
+
+      <div id="net-list" class="net-list hidden" role="list"></div>
+
+      <div id="net-empty" class="empty-state hidden">
+        <p class="empty-title">No Wi-Fi networks found nearby</p>
+        <p class="empty-copy">Make sure your router is powered on and within range, or join a hidden network manually.</p>
+        <button type="button" id="btn-empty-scan" class="btn btn-secondary">Scan Again</button>
+      </div>
+
+      <button type="button" id="btn-hidden-net" class="hidden-net-btn">
+        <span class="hidden-net-label">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+            <path d="M9 3.75V14.25M3.75 9H14.25" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+          </svg>
+          Join a hidden network
+        </span>
+        <svg class="chev" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+
+      <footer class="panel-footer">
+        <span>Direct access: <code id="footer-ip">http://192.168.4.1</code></span>
+        <span id="scan-age" class="scan-age"></span>
+      </footer>
+    </section>
+
+    <!-- VIEW 2: Network Configuration Form -->
+    <section id="view-connect" class="panel hidden">
+      <div class="nav-row">
+        <button type="button" id="btn-back" class="back-btn">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+            <path d="M11 4L6 9L11 14" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Networks</span>
+        </button>
+      </div>
+
+      <div id="selected-summary" class="selected-card hidden">
+        <div class="selected-info">
+          <h2 id="selected-ssid" class="selected-ssid"></h2>
+          <div id="selected-badges" class="badge-row"></div>
+        </div>
+        <div id="selected-signal" class="selected-signal"></div>
+      </div>
+
+      <form id="connect-form" novalidate>
+        <div id="hidden-fields" class="hidden">
+          <h2 class="form-heading">Join Hidden Network</h2>
+          <div class="field">
+            <label for="input-ssid">Network Name (SSID)</label>
+            <input id="input-ssid" name="ssid" type="text" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" maxlength="32" placeholder="Enter exact network name">
+          </div>
+          <div class="field">
+            <label for="input-security">Security</label>
+            <select id="input-security" name="security">
+              <option value="wpa2" selected>WPA2 / WPA3 Personal (Recommended)</option>
+              <option value="wpa3">WPA3 Personal (SAE)</option>
+              <option value="wpa">WPA Personal</option>
+              <option value="open">Open (No Password)</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="enterprise-notice" class="callout callout-warn hidden">
+          Enterprise Wi-Fi (802.1X) is not supported in quick setup. Please select a WPA2/WPA3 Personal or Open network.
+        </div>
+
+        <div id="open-notice" class="callout callout-neutral hidden">
+          Open network — no password required.
+        </div>
+
+        <div id="saved-choice" class="saved-box hidden">
+          <div class="saved-box-text">
+            <strong>Saved network</strong>
+            <span>CandyBar already has credentials saved for this network.</span>
+          </div>
+          <button type="button" id="btn-toggle-saved" class="link-btn">Enter a different password</button>
+        </div>
+
+        <div id="password-group" class="field">
+          <div class="label-row">
+            <label for="input-password">Wi-Fi Password</label>
+            <span id="pass-counter" class="char-hint hidden"></span>
+          </div>
+          <div class="input-wrap">
+            <input id="input-password" name="password" type="password" autocomplete="current-password" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="go" placeholder="Enter Wi-Fi password">
+            <button type="button" id="btn-toggle-pass" class="pass-eye" aria-label="Show password" aria-pressed="false">
+              <svg id="icon-eye" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="M2.2 10C3.8 6.6 6.7 4.75 10 4.75C13.3 4.75 16.2 6.6 17.8 10C16.2 13.4 13.3 15.25 10 15.25C6.7 15.25 3.8 13.4 2.2 10Z" stroke="currentColor" stroke-width="1.6"/>
+                <circle cx="10" cy="10" r="2.5" stroke="currentColor" stroke-width="1.6"/>
+              </svg>
+              <svg id="icon-eye-off" class="hidden" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="M3 3L17 17M8.3 8.4A2.5 2.5 0 0 0 11.6 11.7M5.5 5.8C3.9 6.9 2.8 8.3 2.2 10C3.8 13.4 6.7 15.25 10 15.25C11.4 15.25 12.7 14.9 13.9 14.3M8.6 4.9C9.1 4.8 9.5 4.75 10 4.75C13.3 4.75 16.2 6.6 17.8 10C17.2 11.2 16.4 12.3 15.4 13.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+            </button>
+          </div>
+          <p id="space-hint" class="field-hint field-hint-warn hidden">Note: password starts or ends with a space.</p>
+        </div>
+
+        <label class="check-row" for="input-autoconnect">
+          <input id="input-autoconnect" type="checkbox" checked>
+          <span class="check-text">
+            <span class="check-title">Auto-connect on startup</span>
+            <span class="check-sub">Save this network in NetworkManager while keeping existing saved networks intact.</span>
+          </span>
+        </label>
+
+        <div id="form-error" class="form-error hidden" role="alert"></div>
+
+        <button type="submit" id="btn-submit" class="btn btn-primary btn-full">
+          <span id="submit-spinner" class="spinner hidden" aria-hidden="true"></span>
+          <span id="submit-label">Connect</span>
+        </button>
+      </form>
+    </section>
+
+    <!-- VIEW 3: Single-Radio Transition & Recovery Polling -->
+    <section id="view-transition" class="panel hidden">
+      <div id="transition-progress-block">
+        <h2 id="transition-heading" class="transition-title">Connecting to Wi-Fi…</h2>
+        <p id="transition-sub" class="transition-sub">CandyBar will pause its setup hotspot while joining your network.</p>
+
+        <ol class="stepper" aria-label="Connection progress">
+          <li id="step-1" class="step step-active">
+            <span class="step-marker" aria-hidden="true"></span>
+            <div class="step-body">
+              <div class="step-name">Saving credentials</div>
+              <div class="step-desc">Preparing secure NetworkManager profile</div>
+            </div>
+          </li>
+          <li id="step-2" class="step">
+            <span class="step-marker" aria-hidden="true"></span>
+            <div class="step-body">
+              <div class="step-name">Switching Wi-Fi radio</div>
+              <div class="step-desc" id="step-2-desc">Closing setup hotspot and associating</div>
+            </div>
+          </li>
+          <li id="step-3" class="step">
+            <span class="step-marker" aria-hidden="true"></span>
+            <div class="step-body">
+              <div class="step-name">Verifying connection</div>
+              <div class="step-desc">Obtaining DHCP IP and validating reachability</div>
+            </div>
+          </li>
+        </ol>
+
+        <div class="expect-card">
+          <h3>What happens next</h3>
+          <ol class="expect-list">
+            <li>Your device will disconnect from <strong id="expect-ap-ssid">CandyBar-Setup</strong>.</li>
+            <li>Reconnect your phone or computer to <strong id="expect-target-ssid">your Wi-Fi</strong>.</li>
+            <li>Open your CandyBar at the address below:</li>
+          </ol>
+
+          <div class="copy-box">
+            <code id="target-url-text" class="copy-url">http://candybar.local</code>
+            <button type="button" id="btn-copy-url" class="btn btn-secondary btn-xs">Copy</button>
+          </div>
+
+          <p class="expect-fail-note">
+            If the password is wrong or the network is unreachable, CandyBar will automatically reopen
+            <strong id="expect-ap-ssid-2">CandyBar-Setup</strong> within ~35–45 seconds.
+          </p>
+        </div>
+
+        <div class="probe-bar">
+          <span id="probe-status-text">Monitoring transition status…</span>
+          <div class="probe-actions">
+            <button type="button" id="btn-check-now" class="link-btn">Check Now</button>
+            <button type="button" id="btn-back-list" class="link-btn">Networks</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Failure recovery view (shown when AP comes back with last_error) -->
+      <div id="transition-failure-block" class="result-block hidden">
+        <div class="result-badge result-badge-err" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="2"/>
+            <path d="M12 7.5V12.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="12" cy="16" r="1.2" fill="currentColor"/>
+          </svg>
+        </div>
+        <h2 id="fail-title" class="result-title">Couldn't connect</h2>
+        <p id="fail-reason" class="result-desc"></p>
+        <div class="result-actions">
+          <button type="button" id="btn-fail-retry" class="btn btn-primary btn-full">Try Again</button>
+          <button type="button" id="btn-fail-other" class="btn btn-secondary btn-full">Choose Another Network</button>
+        </div>
+      </div>
+
+      <!-- Connected view (shown if reached over target LAN or dual-radio) -->
+      <div id="transition-connected-block" class="result-block hidden">
+        <div class="result-badge result-badge-ok" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="2"/>
+            <path d="M8 12.2L10.8 15L16.2 9.4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <h2 class="result-title">Connected to Wi-Fi</h2>
+        <p id="connected-desc" class="result-desc"></p>
+        <div class="copy-box">
+          <code id="connected-url" class="copy-url">http://candybar.local</code>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>

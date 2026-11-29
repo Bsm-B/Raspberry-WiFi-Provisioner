@@ -1,0 +1,63 @@
+[Unit]
+Description=CandyBar Wi-Fi Provisioning, Captive Portal & mDNS Service
+Documentation=https://github.com/candybar/candybar-wifi
+After=dbus.service NetworkManager.service avahi-daemon.service
+Wants=NetworkManager.service avahi-daemon.service
+Requires=dbus.service
+# Never use After=network-online.target — unprovisioned boots would stall 30-60s!
+StartLimitIntervalSec=60s
+StartLimitBurst=5
+
+[Service]
+Type=notify
+ExecStart=/usr/local/bin/candybar-wifi --config /etc/candybar/wifi.yaml run
+ExecStopPost=-/usr/sbin/nft delete table inet candybar_ap
+User=candybar
+Group=candybar
+Restart=on-failure
+RestartSec=3s
+WatchdogSec=30s
+
+# Minimal ambient capabilities inherited by candybar-wifi, dnsmasq, and nft
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_BIND_SERVICE CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_BIND_SERVICE CAP_NET_RAW
+NoNewPrivileges=yes
+
+# Filesystem sandboxing
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+StateDirectory=candybar
+StateDirectoryMode=0700
+RuntimeDirectory=candybar
+RuntimeDirectoryMode=0750
+ReadOnlyPaths=/etc/candybar
+ReadWritePaths=/run/candybar /var/lib/candybar /etc/avahi/services
+UMask=0077
+
+# Kernel & syscall hardening
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK AF_PACKET
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@mount @module @raw-io @reboot @swap @obsolete @clock @cpu-emulation
+
+# Resource & dump limits (safe for 512 MB Raspberry Pi Zero 2 W)
+LimitCORE=0
+MemoryMax=64M
+CPUQuota=50%
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target

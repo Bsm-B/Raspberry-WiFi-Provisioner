@@ -1,0 +1,4 @@
+# Installed to /etc/default/avahi-daemon
+# Prevents Debian/RPi OS from killing avahi-daemon if a corporate/ISP router
+# or AP ever responds to a unicast .local SOA query.
+AVAHI_DAEMON_DETECT_LOCAL=0

@@ -1,0 +1,83 @@
+# CandyBar Wi-Fi Provisioning Service Configuration
+# Default path: /etc/candybar/wifi.yaml
+# Permissions:  0640 root:candybar (never world-readable when ap.password is set)
+
+device:
+  # RFC 1123 single-label hostname (without .local suffix)
+  hostname: "candybar"
+  # Display name shown in the captive portal UI & systemd pretty hostname
+  display_name: "CandyBar"
+  # Enable Avahi/mDNS advertisement and conflict detection
+  mdns_enabled: true
+  # mDNS domain (standard: "local")
+  mdns_domain: "local"
+
+ap:
+  # Enable automatic provisioning Access Point when no usable Wi-Fi is connected
+  enabled: true
+  # Provisioning AP SSID (1..32 printable ASCII characters)
+  ssid: "CandyBar-Setup"
+  # WPA2-PSK passphrase (8..63 printable ASCII chars).
+  # IMPORTANT: install.sh generates a strong per-device passphrase if left unchanged.
+  # To run an unencrypted open AP, set allow_open_ap: true and password: "".
+  password: "CandyBarSetup2026"
+  allow_open_ap: false
+  # Fixed AP gateway IPv4 (must be RFC 1918 private, avoiding 192.168.0.0/24 & 192.168.1.0/24)
+  gateway: "192.168.4.1"
+  # AP subnet mask (prefix /24../29)
+  subnet: "255.255.255.0"
+  # DHCP client lease pool inside gateway/subnet
+  dhcp_range_start: "192.168.4.10"
+  dhcp_range_end: "192.168.4.100"
+  dhcp_lease_time: "10m"
+  # 2.4 GHz channel (1..11 world-safe; avoids 5 GHz DFS/NO_IR issues on Raspberry Pi)
+  channel: 6
+  # Grace delay (ms) after HTTP 202 Accepted before tearing down AP radio
+  teardown_grace_ms: 1800
+  # Idle auto-recovery interval (seconds): if saved profiles exist & 0 AP clients,
+  # briefly check if a saved router returned (e.g., after power outage). 0 disables.
+  idle_recovery_secs: 300
+
+network:
+  # Primary network manager ("NetworkManager")
+  manager: "NetworkManager"
+  # Optional explicit Wi-Fi interface (e.g. "wlan0"). Empty = auto-detect first Wi-Fi device.
+  interface: ""
+  # Seconds to wait at boot for NetworkManager to auto-connect saved profiles before opening AP
+  boot_connect_timeout: 20
+  # Seconds to wait for target STA Wi-Fi association + DHCP + validation
+  connection_timeout: 35
+  # Seconds to wait after a Wi-Fi link drop before falling back to AP mode
+  disconnect_grace_secs: 45
+  # Treat an active wired Ethernet connection as usable network (skip AP mode)
+  allow_ethernet_bypass: false
+  # Validate actual reachability after DHCP (TCP/HTTP probe or NM connectivity)
+  connectivity_check: true
+  # Optional TCP probe target (host:port) for connectivity check.
+  # Set connectivity_check: false for air-gapped LAN-only deployments.
+  connectivity_probe_host: "1.1.1.1:53"
+  connectivity_probe_timeout_secs: 5
+
+portal:
+  enabled: true
+  port: 80
+  # Advertise RFC 8910 DHCP Option 114 in dnsmasq when requested by clients
+  rfc8910_option_114: true
+  # Minimum seconds between hardware Wi-Fi rescans triggered from the UI
+  scan_cooldown_secs: 5
+
+runtime:
+  # Runtime directory (tmpfs) for ephemeral dnsmasq leases/hosts/pid
+  run_dir: "/run/candybar"
+  # Persistent non-secret state directory
+  state_dir: "/var/lib/candybar"
+  # Path to dnsmasq binary
+  dnsmasq_bin: "/usr/sbin/dnsmasq"
+  # Path to nft binary (falls back to iptables if unavailable)
+  nft_bin: "/usr/sbin/nft"
+  # Enable firewall scoping during AP mode
+  manage_firewall: true
+
+logging:
+  # TRACE, DEBUG, INFO, WARN, ERROR
+  level: "INFO"

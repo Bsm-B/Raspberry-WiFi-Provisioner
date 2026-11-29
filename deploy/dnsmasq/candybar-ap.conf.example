@@ -1,0 +1,33 @@
+# Reference AP-mode dnsmasq configuration (documentation / troubleshooting).
+# At runtime, candybar-wifi passes these exact flags via execve() with --conf-file=/dev/null
+# so global /etc/dnsmasq.conf is never modified and no stale files remain on disk.
+
+interface=wlan0
+listen-address=192.168.4.1
+bind-interfaces
+except-interface=lo
+
+# Complete isolation from host resolver & /etc/hosts (prevents 127.0.1.1 leaks and Avahi SOA conflicts)
+no-resolv
+no-hosts
+no-poll
+local-ttl=5
+
+# Serve candybar.local and candybar -> 192.168.4.1 (reloaded live on SIGHUP)
+addn-hosts=/run/candybar/ap-hosts
+
+# Wildcard DNS for captive portal detection (does NOT synthesize .local SOA records)
+address=/#/192.168.4.1
+
+# Authoritative DHCP pool for AP clients (short lease for fast STA handoff)
+dhcp-authoritative
+dhcp-range=192.168.4.10,192.168.4.100,255.255.255.0,10m
+dhcp-leasefile=/run/candybar/dnsmasq-ap.leases
+dhcp-option=option:router,192.168.4.1
+dhcp-option=option:dns-server,192.168.4.1
+
+# Suppress Windows WPAD proxy discovery delays
+dhcp-option=252,\n
+
+# RFC 8910 Captive Portal API URI (sent when requested by client in DHCP Option 55)
+dhcp-option=114,http://192.168.4.1/api/v1/captive-portal
